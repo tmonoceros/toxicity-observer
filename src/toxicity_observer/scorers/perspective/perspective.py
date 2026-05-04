@@ -6,7 +6,7 @@ import json
 import logging
 import time
 
-from ..models import ScoreResult
+from ...models import ScoreResult
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ class PerspectiveScorer:
             discoveryServiceUrl="https://commentanalyzer.googleapis.com/$discovery/rest?version=v1alpha1",
             static_discovery=False,
             cache_discovery=False,
-        ) 
+        )
 
         analyze_request = {
             'comment': {'text': message},

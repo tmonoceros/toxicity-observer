@@ -5,7 +5,8 @@ import os
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper(), format="%(levelname)s: %(message)s")
 
 from .steam_scraper import SteamScraper
-from .perspective import PerspectiveScorer
+from .scorers.perspective import PerspectiveScorer
+from .scorers.ollama import OllamaScorer
 from .discord_markdown_reporter import DiscordReporter
 from .models import ToxicPost
 
@@ -15,12 +16,22 @@ if not CONFIG_PATH or not os.path.exists(CONFIG_PATH):
     logging.error(f"No config file found at {CONFIG_PATH}")
     raise SystemExit(1)
 
+def _build_scorer(config: dict):
+    if "ollama_scorer_config" in config:
+        logging.info("Using OllamaScorer")
+        return OllamaScorer(config["ollama_scorer_config"])
+    if "perspective_scorer_config" in config:
+        logging.info("Using PerspectiveScorer")
+        return PerspectiveScorer(config["perspective_scorer_config"])
+    logging.error("No scorer configured. Add 'ollama_scorer_config' or 'perspective_scorer_config' to config.")
+    raise SystemExit(3)
+
 def main():
     with open(CONFIG_PATH) as f:
         config = json.load(f)
 
     scraper = SteamScraper(config["steam_scraper_config"])
-    scorer = PerspectiveScorer(config["perspective_config"])
+    scorer = _build_scorer(config)
     reporter = DiscordReporter(config["discord_reporter_config"])
 
     apps = config["steam_scraper_config"].get("steam_apps", [])
@@ -49,6 +60,7 @@ def main():
                     url=result.url,
                     message=result.message,
                     toxicity_score=result.toxicity_score,
+                    violated_rule=result.violated_rule,
                 ))
 
         logging.info(f"[{app_name}] Ignored {len(posts) - len(toxic_posts)} non-toxic posts, found {len(toxic_posts)} toxic posts.")

@@ -42,9 +42,11 @@ class DiscordReporter:
             if len(entry.message) > 200:
                 content_preview += "…"
 
+            rule_line = f"Violated Rule: {entry.violated_rule}\n" if entry.violated_rule else ""
             lines.append(
                 f"**{entry.author_name}** — <t:{entry.timestamp}:f>\n"
                 f"Toxicity Score: `{entry.toxicity_score:.2f}`\n"
+                f"{rule_line}"
                 f"> {content_preview}\n"
                 f"[Link]({entry.url})\n"
             )

@@ -1,7 +1,7 @@
 {
   "steam_scraper_config": {
     "development_web_cache": false,
-    "cutoff_hours": 24, 
+    "cutoff_hours": 24,
     "steam_apps": [
       {
         "appId": 3269230,
@@ -9,9 +9,16 @@
       }
     ]
   },
-  "perspective_config": {
+  "perspective_scorer_config": {
     "api_key": "YOUR_PERSPECTIVE_API_KEY",
     "toxicity_threshold": 0.5
+  },
+  "ollama_scorer_config": {
+    "endpoint": "http://ollama:11434",
+    "model": "mistral-nemo:12b",
+    "rules": "No hate speech, slurs, threats, or harassment. No explicit sexual content. No spam or coordinated manipulation.",
+    "rules_file": "/app/rules.md",
+    "toxicity_threshold": 0.6
   },
   "discord_reporter_config": {
     "webhook_url": "YOUR_DISCORD_WEBHOOK_URL"

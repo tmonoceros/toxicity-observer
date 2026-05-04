@@ -17,6 +17,7 @@ class ScoreResult:
     message: str
     url: str
     toxicity_score: float
+    violated_rule: str | None = None
 
 
 @dataclass
@@ -27,3 +28,4 @@ class ToxicPost:
     url: str
     message: str
     toxicity_score: float
+    violated_rule: str | None = None
