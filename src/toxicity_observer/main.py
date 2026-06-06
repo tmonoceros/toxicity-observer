@@ -6,7 +6,6 @@ logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper(), format="%
 
 from .steam_scraper import SteamScraper
 from .scorers.perspective import PerspectiveScorer
-from .scorers.ollama import OllamaScorer
 from .discord_markdown_reporter import DiscordReporter
 from .models import ToxicPost
 
@@ -17,13 +16,10 @@ if not CONFIG_PATH or not os.path.exists(CONFIG_PATH):
     raise SystemExit(1)
 
 def _build_scorer(config: dict):
-    if "ollama_scorer_config" in config:
-        logging.info("Using OllamaScorer")
-        return OllamaScorer(config["ollama_scorer_config"])
     if "perspective_scorer_config" in config:
         logging.info("Using PerspectiveScorer")
         return PerspectiveScorer(config["perspective_scorer_config"])
-    logging.error("No scorer configured. Add 'ollama_scorer_config' or 'perspective_scorer_config' to config.")
+    logging.error("No scorer configured")
     raise SystemExit(3)
 
 def main():
