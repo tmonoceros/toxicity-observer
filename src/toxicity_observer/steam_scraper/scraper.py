@@ -4,6 +4,7 @@ import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from copy import copy
+from urllib.parse import urlparse, parse_qs
 
 import requests
 from bs4 import BeautifulSoup
@@ -179,12 +180,10 @@ class SteamScraper:
 
             for comment in comments:
                 # Timestamp
-                ts_el = comment.select_one(".commentthread_comment_timestamp")
+                ts_el = comment.select_one(".commentthread_comment_timestamp[data-timestamp]")
                 if not ts_el:
                     continue
                 data_ts = ts_el.get("data-timestamp")
-                if not data_ts:
-                    continue
                 try:
                     post_time = datetime.fromtimestamp(int(data_ts), tz=timezone.utc)
                 except (ValueError, OSError):
@@ -225,6 +224,76 @@ class SteamScraper:
             current_page -= 1
 
         return posts
+
+    def fetch_post(self, url: str) -> SteamPost | None:
+        """Fetch a single Steam forum post by its direct URL.
+
+        Supports both comment URLs (with #cNNN fragment) and OP/thread URLs.
+        Returns None if the post cannot be found or parsed.
+        """
+        parsed = urlparse(url)
+        fragment = parsed.fragment  # e.g. "c987654321"
+        comment_id = fragment[1:] if fragment.startswith("c") else ""
+
+        query = parse_qs(parsed.query)
+        start_page = int(query.get("ctp", ["1"])[0])
+
+        # Preserve the trailing slash from the original path so Steam doesn't redirect.
+        thread_base = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+        _no_cutoff = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+        # Use bare URL for page 1 (matches _extract_posts behaviour for single-page threads).
+        first_url = thread_base if start_page == 1 else f"{thread_base}?ctp={start_page}"
+        first_soup = self._get(first_url)
+        total_pages = _extract_total_pages(first_soup)
+
+        if not comment_id:
+            op = self._extract_op(first_soup, thread_base, _no_cutoff)
+            return SteamPost(**op) if op else None
+
+        # Try the hinted page first, then search all remaining pages.
+        pages_to_try = [start_page] + [p for p in range(1, total_pages + 1) if p != start_page]
+
+        comment = None
+        for page_num in pages_to_try:
+            if page_num == start_page:
+                soup = first_soup
+            elif page_num == 1:
+                soup = self._get(thread_base)
+            else:
+                soup = self._get(f"{thread_base}?ctp={page_num}")
+            comment = soup.select_one(f"div#comment_{comment_id}")
+            if comment is not None:
+                break
+
+        if comment is None:
+            logger.warning(f"Comment #{comment_id} not found in {total_pages} pages of {thread_base}")
+            return None
+
+        ts_el = comment.select_one(".commentthread_comment_timestamp[data-timestamp]")
+        if not ts_el:
+            return None
+        data_ts = ts_el.get("data-timestamp")
+        try:
+            post_time = datetime.fromtimestamp(int(data_ts), tz=timezone.utc)
+        except (ValueError, OSError):
+            return None
+
+        author_el = comment.select_one("a.commentthread_author_link")
+        author_profile = author_el.get("href", "") if author_el else ""
+        author_name = author_el.get_text(strip=True) if author_el else ""
+
+        content_el = comment.select_one("div.commentthread_comment_text")
+        content = _extract_comment_text(content_el) if content_el else ""
+
+        return SteamPost(
+            author_name=author_name,
+            author_profile=author_profile,
+            timestamp=int(post_time.timestamp()),
+            content=content,
+            url=url,
+            title=None,
+        )
 
     def _extract_op(self, soup: BeautifulSoup, page_url: str, cutoff: datetime) -> dict | None:
         """Extract the original post (forum_op) from a thread page."""
