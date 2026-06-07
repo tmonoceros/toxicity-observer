@@ -1,7 +1,7 @@
 import logging
 import re
 import time
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from pathlib import Path
 from copy import copy
 from urllib.parse import urlparse, parse_qs
@@ -24,7 +24,6 @@ REQUEST_DELAY = 1.0  # seconds between requests
 class SteamScraper:
     def __init__(self, config: dict):
         self._use_cache = config.get("development_web_cache", False)
-        self._cutoff_hours = config.get("cutoff_hours", 24)
         if (self._use_cache and Path("cache/web_cache").exists()):
             logger.info(f"Development web cache enabled and found")
         elif self._use_cache:
@@ -46,10 +45,8 @@ class SteamScraper:
             f.write(resp.text)
         return BeautifulSoup(resp.text, "lxml")
 
-    def scrape_app(self, app_id: str) -> list[SteamPost]:
+    def scrape_app(self, app_id: str, cutoff: datetime) -> list[SteamPost]:
         """Main entry point: scrape all recent posts for a Steam app."""
-        now = datetime.now(timezone.utc)
-        cutoff = now - timedelta(hours=self._cutoff_hours)
         logger.debug(f"Scraping Steam app {app_id}")
         logger.debug(f"Cutoff time: {cutoff.isoformat()}")
 
